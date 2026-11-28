@@ -65,7 +65,8 @@
   }
 
   // --- Step 2: show the right view ---------------------------------------
-  var views = ['view-missing-key', 'view-sign-in', 'view-reveal', 'view-secret', 'view-gone'];
+  var views = ['view-missing-key', 'view-sign-in', 'view-reveal', 'view-secret', 'view-gone',
+    'view-lost'];
 
   function show(viewId) {
     views.forEach(function (id) {
@@ -97,6 +98,7 @@
   revealButton.addEventListener('click', async function () {
     revealButton.disabled = true;
     revealError.hidden = true;
+    var claimed = false;   // true once the server has handed over and deleted
     try {
       var claimToken = await SecretCrypto.claimTokenFor(linkSecret);
       var response = await fetch('/api/secrets/' + secretId + '/claim', {
@@ -119,15 +121,23 @@
         return;
       }
 
+      // The server has already deleted its copy, whatever happens below: drop
+      // ours, and from here on never offer a retry.
+      claimed = true;
+      forgetLinkSecret();
       var body = await response.json();
       var plaintext = await SecretCrypto.decryptSecret(linkSecret, body.ciphertext, body.iv);
-      // The server has already deleted its copy; now drop ours.
-      forgetLinkSecret();
       // textContent, never innerHTML: the secret is shown as text even if it
       // happens to contain HTML.
       document.getElementById('secret-text').textContent = plaintext;
       show('view-secret');
     } catch (_err) {
+      if (claimed) {
+        // The response was cut off, or GCM's tag check rejected what it
+        // held. Blaming the connection and offering a retry would be false.
+        show('view-lost');
+        return;
+      }
       revealError.textContent = 'Could not reveal the secret. Check your connection and try again.';
       revealError.hidden = false;
       revealButton.disabled = false;
