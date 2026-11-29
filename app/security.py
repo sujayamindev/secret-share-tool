@@ -13,6 +13,7 @@ main line of defence for the encryption, not an optional extra.
 """
 import threading
 import time
+from collections import OrderedDict
 
 from fastapi import HTTPException, Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -197,43 +198,65 @@ class RateLimiter:
 
     In memory is correct for this deployment (one process). With several
     workers each would keep its own buckets and the effective limit would
-    multiply; that would need a shared store such as Redis."""
+    multiply; that would need a shared store such as Redis.
 
-    # Upper bound on tracked keys, so a flood of distinct addresses cannot
-    # grow this dictionary without limit.
+    Memory: at most MAX_KEYS buckets are held, at any request rate and however
+    many distinct keys arrive. Each call does O(1) work on average."""
+
+    # Hard cap on tracked keys. When the table is full and a new key arrives,
+    # the least recently seen bucket is evicted. Trade-off, chosen on purpose:
+    # eviction can only make the limit looser, never lock anyone out. An
+    # attacker with more than MAX_KEYS addresses can cycle them so their
+    # buckets are evicted before reuse, so the per-address limit stops binding
+    # for them; such an attacker already gets MAX_KEYS * capacity requests per
+    # window anyway. The disk is protected by the live-secret cap, not by this.
+    # The alternative, refusing new keys when full, would let the same flood
+    # lock every new legitimate sender out.
     MAX_KEYS = 10_000
 
     def __init__(self, capacity: int, per_seconds: float, clock=time.monotonic):
         self.capacity = capacity
         self.refill_per_second = capacity / per_seconds
+        self._full_after = per_seconds  # idle time after which a bucket is full again
         self._clock = clock
-        self._buckets: dict[str, tuple[float, float]] = {}  # key -> (tokens, last_seen)
+        # key -> (tokens, last_seen), ordered oldest-seen first: every access
+        # moves its key to the end, so the front is always the most idle bucket.
+        self._buckets: OrderedDict[str, tuple[float, float]] = OrderedDict()
         # Routes are plain `def`, so FastAPI runs them on a thread pool and
         # two requests can be in here at once.
         self._lock = threading.Lock()
 
     def allow(self, key: str) -> bool:
-        now = self._clock()
         with self._lock:
-            tokens, last_seen = self._buckets.get(key, (float(self.capacity), now))
-            tokens = min(self.capacity, tokens + (now - last_seen) * self.refill_per_second)
-            if tokens < 1:
-                self._buckets[key] = (tokens, now)
-                return False
-            self._buckets[key] = (tokens - 1, now)
-            if len(self._buckets) > self.MAX_KEYS:
-                self._prune(now)
-            return True
+            # Read the clock under the lock so the order above is also the
+            # order of last_seen, even when two threads interleave.
+            now = self._clock()
+            self._drop_idle(now)
+            if key in self._buckets:
+                tokens, last_seen = self._buckets.pop(key)
+                tokens = min(self.capacity, tokens + (now - last_seen) * self.refill_per_second)
+            else:
+                if len(self._buckets) >= self.MAX_KEYS:
+                    # Oldest first: it is the bucket closest to full, so
+                    # forgetting it changes the least.
+                    self._buckets.popitem(last=False)
+                tokens = float(self.capacity)
+            allowed = tokens >= 1
+            # Re-inserted at the end even when refused, so an address that
+            # keeps hammering stays the most recent and is never the one evicted.
+            self._buckets[key] = (tokens - 1 if allowed else tokens, now)
+            return allowed
 
-    def _prune(self, now: float) -> None:
+    def _drop_idle(self, now: float) -> None:
         # A bucket idle long enough to have refilled completely carries no
-        # information: dropping it is the same as keeping it.
-        full_after = self.capacity / self.refill_per_second
-        self._buckets = {
-            key: (tokens, last_seen)
-            for key, (tokens, last_seen) in self._buckets.items()
-            if now - last_seen < full_after
-        }
+        # information: dropping it is the same as keeping it. Idle buckets sit
+        # at the front, so this stops at the first recent one, and each key is
+        # dropped at most once per insert: O(1) per call on average.
+        while self._buckets:
+            _, last_seen = next(iter(self._buckets.values()))
+            if now - last_seen < self._full_after:
+                break
+            self._buckets.popitem(last=False)
 
     def reset(self) -> None:
         with self._lock:
