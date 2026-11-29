@@ -72,3 +72,12 @@ jobs:
           # `docker compose up --build -d`. Deploying the exact tested SHA
           # matters: main may point at a newer, untested commit by now.
           script: deploy ${{ github.sha }}
+      # The VM's deploy script already waits for the container's healthcheck
+      # (`docker compose up --wait`). This checks the public path on top of it:
+      # DNS, nginx, TLS and the proxy to the container. Without either check a
+      # release that crashes on startup would still leave this job green.
+      - name: Check the live site is healthy
+        run: |
+          curl --fail --silent --show-error --max-time 5 \
+            --retry 12 --retry-delay 5 --retry-all-errors \
+            https://secrets.sujaya.dev/healthz
