@@ -5,6 +5,7 @@ fails closed.
 """
 import pathlib
 import re
+import time
 
 import pytest
 
@@ -207,6 +208,48 @@ def test_rate_limiter_memory_is_bounded():
     clock.now += 3600                   # those buckets have long since refilled
     limiter.allow("new")
     assert len(limiter._buckets) == 1
+
+
+def test_rate_limiter_cap_holds_when_every_key_is_recent():
+    # A flood of distinct addresses inside one refill window: nothing is idle,
+    # so pruning alone frees nothing. The cap must still hold.
+    clock = FakeClock()                 # frozen: every bucket stays recent
+    limiter = RateLimiter(capacity=2, per_seconds=60, clock=clock)
+    limiter.MAX_KEYS = 100
+    for i in range(1_500):
+        assert limiter.allow(f"flood-{i}")
+        assert len(limiter._buckets) <= limiter.MAX_KEYS
+
+
+def test_rate_limiter_evicts_the_least_recently_seen_key():
+    clock = FakeClock()
+    limiter = RateLimiter(capacity=1, per_seconds=60, clock=clock)
+    limiter.MAX_KEYS = 3
+    for key in ("a", "b", "c"):
+        limiter.allow(key)              # each spends its only token
+    assert not limiter.allow("a")       # a blocked request still counts as seen
+    limiter.allow("d")                  # full: "b" is now the oldest
+    assert "b" not in limiter._buckets
+    assert not limiter.allow("a")       # a's limit survived the eviction
+    assert not limiter.allow("c")
+
+
+def test_rate_limiter_stays_cheap_when_full():
+    # The old code rebuilt the whole table on every allowed request over the
+    # cap (~4,700x slower per request). Compare new keys arriving at a full
+    # table with new keys arriving where the cap is never reached; the margin
+    # is wide so scheduler noise cannot fail it.
+    def cost(max_keys, prefill):
+        limiter = RateLimiter(capacity=2, per_seconds=60, clock=FakeClock())
+        limiter.MAX_KEYS = max_keys
+        for i in range(prefill):
+            limiter.allow(f"fill-{i}")
+        start = time.perf_counter()
+        for i in range(2_000):
+            limiter.allow(f"new-{i}")
+        return time.perf_counter() - start
+
+    assert cost(max_keys=10_000, prefill=10_000) < 20 * cost(max_keys=10**9, prefill=0)
 
 
 # --- client address ---------------------------------------------------------
