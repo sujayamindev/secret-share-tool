@@ -509,7 +509,9 @@ fast-forwards the checkout to the exact commit that was tested, and runs
 - No secret history, editing, or expiry extension
 - No accounts beyond the sign-in session
 - Ciphertext length reveals plaintext length; there is no padding
-- The rate limiter is per process and in memory
+- The rate limiter is per process and in memory. It tracks at most 10,000 addresses and
+  forgets the least recently seen one when full, so a sender cycling through more addresses
+  than that is not held to the per-address limit; the 1,000-secret cap still applies
 - No protection against the server operator actively serving malicious script
   (see the threat model)
 - Dependency versions are pinned. Dependabot opens a pull request when one has a security
