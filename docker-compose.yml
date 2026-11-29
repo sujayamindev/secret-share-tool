@@ -28,8 +28,14 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # The deploy script runs `docker compose up --wait`, which blocks until this
+    # check passes and fails the deploy if it never does. start_interval probes
+    # every 2 s during start_period, so a healthy release is reported within
+    # seconds instead of after the first 30 s interval (needs Docker Engine 25+).
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 30s
+      start_interval: 2s

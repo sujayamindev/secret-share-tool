@@ -285,8 +285,11 @@ anything else becomes `/`.
 change the database is deleted, and the app refuses to start against a file from an older
 version instead of failing on the first query.
 
-**Pinned dependencies.** Exact versions, for reproducibility. `pip-audit -r requirements.txt`
-is clean as of the last dependency bump; pins do not update themselves.
+**Pinned dependencies.** `requirements.in` lists the direct dependencies; `requirements.txt`
+is a lock generated from it by `uv pip compile` that pins every package, transitive ones
+included, so the image the server builds installs exactly what CI tested. The base image is
+pinned to its digest. `pip-audit -r requirements.txt` is clean as of the last dependency
+bump; pins do not update themselves.
 
 ## Threat model
 
@@ -494,9 +497,14 @@ The in-app rate limit is a backstop. For a public deployment, also rate-limit at
 
 On a push to `main`, after all three pass, **deploy** connects to the VM over SSH,
 fast-forwards the checkout to the exact commit that was tested, and runs
-`docker compose up --build -d`.
+`docker compose up --build -d --wait`, which fails the deploy if the new container's
+healthcheck does not pass. The job then checks `https://secrets.sujaya.dev/healthz` through
+nginx, so a release that cannot start turns the pipeline red.
 
-- Actions are pinned to full commit SHAs rather than tags, since a tag can be moved.
+- Actions are pinned to full commit SHAs rather than tags, since a tag can be moved. Only
+  GitHub-owned actions are used; the deploy job runs `ssh` itself.
+- The VM's SSH host key is pinned in the workflow and checked strictly, so the job refuses
+  to talk to any other server.
 - The workflow token is read-only.
 - Deploy credentials are **Environment** secrets on a `production` environment, so only the
   deploy job receives them and jobs triggered by pull requests from forks do not.
@@ -514,8 +522,9 @@ fast-forwards the checkout to the exact commit that was tested, and runs
   than that is not held to the per-address limit; the 1,000-secret cap still applies
 - No protection against the server operator actively serving malicious script
   (see the threat model)
-- Dependency versions are pinned. Dependabot opens a pull request when one has a security
-  advisory; nothing is merged automatically
+- Dependency versions and the base image are pinned. Dependabot opens a pull request when a
+  package has a security advisory, and weekly for a newer base image; nothing is merged
+  automatically
 
 The audit that led to this version, and the reasoning behind each decision, is in
 [`docs/DESIGN-v2.md`](docs/DESIGN-v2.md).

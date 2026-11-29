@@ -1,0 +1,10 @@
+# Security-update PRs for Python packages are on in the repository settings
+# and need no entry here. This file adds one thing: because the Dockerfile pins
+# the base image to a digest, Dependabot checks weekly for a newer build of
+# python:3.12-slim and opens a PR, which goes through CI like any other change.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
