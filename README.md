@@ -223,7 +223,11 @@ the SHA-256 of that token, with the user's `sub`, verified email and expiry.
 ### Per-secret access control
 
 A secret can be restricted to an allowlist of email addresses (separated by commas or new lines). The viewer's
-verified email must be on it, so the recipient signs in first. With no allowlist there is
+verified email must be on it, so the recipient signs in first. The list means "any one of
+these people", not "each of them": the secret still opens once, so the first listed person to
+reveal it is the only one who sees it, and the others get the same "gone" page as anyone else.
+To send a secret to several people, create one link per person. The create form says so, and
+shows a note as soon as more than one address is entered. With no allowlist there is
 no sign-in: the full link is the only credential. Requiring a login there would add friction
 and no access control, because any account at the provider would pass. The create form says
 so.

@@ -283,6 +283,13 @@ h1 + p {
   margin: 1rem 0;
 }
 
+/* The allowlist's "only one of these people" note sits inside the field
+   group, whose gap already spaces it. */
+.field-warning {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 .form-error {
   background: var(--error-bg);
   border-left: 3px solid var(--error-border);
