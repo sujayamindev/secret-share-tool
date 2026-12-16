@@ -29,6 +29,34 @@
     fitEmails();
   }
 
+  // The allowlist means "any ONE of these people, once": the reveal deletes
+  // the secret, so the first listed person to open it is the only one who
+  // sees it. Someone listing three colleagues can read that as "each of
+  // them", so say it whenever more than one address is entered. Splitting
+  // matches the server's parser (commas or whitespace; case-insensitive).
+  var emailsWarning = document.getElementById('allowed_emails_warning');
+  function countEmails(raw) {
+    var seen = {};
+    raw.split(/[,\s]+/).forEach(function (entry) {
+      if (entry) { seen[entry.toLowerCase()] = true; }
+    });
+    return Object.keys(seen).length;
+  }
+  function updateEmailsWarning() {
+    var count = countEmails(allowedEmails.value);
+    if (count > 1) {
+      emailsWarning.textContent = 'Only one of these ' + count + ' people can open it. ' +
+        'To send it to each of them, create one link per person.';
+      emailsWarning.hidden = false;
+    } else {
+      emailsWarning.hidden = true;
+      emailsWarning.textContent = '';
+    }
+  }
+  allowedEmails.addEventListener('input', updateEmailsWarning);
+  // A browser can restore the field's text on back/forward navigation.
+  updateEmailsWarning();
+
   function showError(message) {
     errorBox.textContent = message;
     errorBox.hidden = false;
