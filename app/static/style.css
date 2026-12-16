@@ -42,50 +42,46 @@
 }
 
 :root {
-  --bg: #0a0c10;
-  --panel-bg: #11151a;
-  --border: #262b33;
-  --text: #e6e8eb;
-  --muted: #8a8f99;
-  --input-bg: #0e1115;
-  --placeholder: #4a4f58;
-  --field-label: #9aa0aa;
+  --bg: #0c0c0c;
+  --panel-bg: #151515;
+  --border: #2b2b2b;
+  --text: #e8e8e8;
+  --muted: #8f8f8f;
+  --input-bg: #111111;
+  --placeholder: #4f4f4f;
+  --field-label: #a0a0a0;
   --accent-surface: #3ddc84;
   --accent-surface-hover: #55e69a;
-  --accent-ink: #0b0d10;
+  --accent-ink: #0c0c0c;
   --accent-text: #3ddc84;
   --accent-text-hover: #55e69a;
   --success: #2d9d63;
-  --warning-bg: rgba(61, 220, 132, 0.08);
-  --warning-border: var(--accent-text);
+  --warning-bg: rgba(255, 255, 255, 0.05);
   --error-bg: rgba(248, 113, 113, 0.08);
-  --error-border: #f87171;
   --error-text: #f87171;
   --shadow: rgba(0, 0, 0, 0.4);
   color-scheme: dark;
 }
 
 html[data-theme="light"] {
-  --bg: #f3f4f6;
+  --bg: #f4f4f4;
   --panel-bg: #ffffff;
-  --border: #dcdfe4;
-  --text: #14171c;
-  --muted: #5b6169;
-  --input-bg: #f6f7f9;
-  --placeholder: #9aa1ab;
-  --field-label: #4b515a;
+  --border: #dfdfdf;
+  --text: #171717;
+  --muted: #606060;
+  --input-bg: #f7f7f7;
+  --placeholder: #a0a0a0;
+  --field-label: #505050;
   --accent-surface: #3ddc84;
   --accent-surface-hover: #2fcf77;
-  --accent-ink: #0b0d10;
+  --accent-ink: #0c0c0c;
   --accent-text: #15803d;
   --accent-text-hover: #166534;
   --success: #15803d;
-  --warning-bg: rgba(21, 128, 61, 0.08);
-  --warning-border: var(--accent-text);
+  --warning-bg: rgba(0, 0, 0, 0.05);
   --error-bg: rgba(220, 38, 38, 0.08);
-  --error-border: #dc2626;
   --error-text: #dc2626;
-  --shadow: rgba(15, 23, 42, 0.08);
+  --shadow: rgba(0, 0, 0, 0.08);
   color-scheme: light;
 }
 
@@ -275,7 +271,6 @@ h1 + p {
 
 .warning {
   background: var(--warning-bg);
-  border-left: 3px solid var(--warning-border);
   padding: 0.6rem 0.75rem;
   border-radius: 6px;
   font-size: 0.9rem;
@@ -292,7 +287,6 @@ h1 + p {
 
 .form-error {
   background: var(--error-bg);
-  border-left: 3px solid var(--error-border);
   padding: 0.6rem 0.75rem;
   border-radius: 6px;
   font-size: 0.9rem;
